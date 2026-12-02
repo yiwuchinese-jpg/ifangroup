@@ -1,0 +1,19 @@
+{
+  "framework": null,
+  "buildCommand": null,
+  "installCommand": null,
+  "outputDirectory": "public",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/pt/Brazil",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/pt/Brazil",
+      "destination": "/pt/Brazil/index.html"
+    }
+  ]
+}
