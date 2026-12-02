@@ -14,35 +14,95 @@
   };
 
   function marketingAllowed() {
+    return consent?.marketing === true;
+  }
+
+  const consentKey = "ifan_consent_v1";
+  const pixelId = "1277417160921542";
+  const cookieNotice = document.querySelector("#brazil-cookie-notice");
+  const cookieSettings = document.querySelector(".brazil-cookie-settings");
+  let consent = readConsent();
+  let pixelStarted = false;
+
+  function readConsent() {
     try {
-      const saved = JSON.parse(localStorage.getItem("ifan_consent_v1"));
-      return saved?.version === 1 && saved.marketing === true;
+      const saved = JSON.parse(localStorage.getItem(consentKey));
+      return saved?.version === 1 && typeof saved.marketing === "boolean" ? saved : null;
     } catch {
-      return false;
+      return null;
     }
   }
 
-  if (marketingAllowed() && !window.fbq) {
-    const pixel = window.fbq = function () {
-      if (pixel.callMethod) pixel.callMethod.apply(pixel, arguments);
-      else pixel.queue.push(arguments);
-    };
-    pixel.push = pixel;
-    pixel.queue = [];
-    pixel.loaded = true;
-    pixel.version = "2.0";
-    window._fbq = pixel;
+  function syncPixel() {
+    if (!marketingAllowed()) {
+      if (pixelStarted) window.fbq("consent", "revoke");
+      return;
+    }
+    if (pixelStarted) {
+      window.fbq("consent", "grant");
+      return;
+    }
+    if (!window.fbq) {
+      const pixel = window.fbq = function () {
+        if (pixel.callMethod) pixel.callMethod.apply(pixel, arguments);
+        else pixel.queue.push(arguments);
+      };
+      pixel.push = pixel;
+      pixel.queue = [];
+      pixel.loaded = true;
+      pixel.version = "2.0";
+      window._fbq = pixel;
 
-    const script = document.createElement("script");
-    script.async = true;
-    script.src = "https://connect.facebook.net/en_US/fbevents.js";
-    document.head.append(script);
-    pixel("init", "1277417160921542");
-    pixel("track", "PageView");
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = "https://connect.facebook.net/en_US/fbevents.js";
+      document.head.append(script);
+    }
+    pixelStarted = true;
+    window.fbq("consent", "grant");
+    window.fbq("set", "autoConfig", false, pixelId);
+    window.fbq("init", pixelId);
+    window.fbq("track", "PageView");
   }
 
+  function showCookieNotice(show) {
+    cookieNotice.hidden = !show;
+    cookieSettings.setAttribute("aria-expanded", String(show));
+  }
+
+  cookieSettings.hidden = false;
+  showCookieNotice(!consent);
+  syncPixel();
+  cookieSettings.addEventListener("click", () => {
+    showCookieNotice(cookieNotice.hidden);
+    if (!cookieNotice.hidden) cookieNotice.focus({ preventScroll: true });
+  });
+  cookieNotice.addEventListener("click", event => {
+    const choice = event.target.closest("[data-ad-consent]");
+    if (!choice) return;
+    const restoreFocus = choice.matches(":focus-visible");
+    consent = { version: 1, ts: Date.now(), statistics: consent?.statistics === true, marketing: choice.dataset.adConsent === "grant" };
+    try {
+      localStorage.setItem(consentKey, JSON.stringify(consent));
+    } catch {
+      // Respect the choice for this page when browser storage is unavailable.
+    }
+    syncPixel();
+    showCookieNotice(false);
+    if (restoreFocus) {
+      const footerVisible = cookieSettings.getBoundingClientRect().top < innerHeight;
+      (footerVisible ? cookieSettings : document.querySelector(".hero-actions .button"))?.focus({ preventScroll: true });
+    }
+  });
+  window.addEventListener("storage", event => {
+    if (event.key !== consentKey && event.key !== null) return;
+    consent = readConsent();
+    syncPixel();
+    showCookieNotice(!consent);
+  });
+
   function track(event, channel) {
-    if (marketingAllowed()) window.fbq?.("track", event, { content_name: "IFAN Brasil B2B", contact_channel: channel });
+    if (marketingAllowed() && pixelStarted) window.fbq("track", event, { content_name: "IFAN Brasil B2B", contact_channel: channel });
   }
 
   function showStatus(status, message, error = false) {
