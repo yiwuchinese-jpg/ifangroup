@@ -298,6 +298,7 @@
     sentLabel: "Perfil enviado",
     successMessage: "Recebemos seu perfil. A IFAN entrará em contato se houver oportunidade de parceria.",
     failureMessage: "Não foi possível enviar o perfil. Confira os dados e tente novamente.",
+    onSuccess: () => track("SubmitApplication", "creator_form"),
   });
 
   const dialog = document.querySelector("#ver-material");
